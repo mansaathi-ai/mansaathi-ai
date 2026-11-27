@@ -658,6 +658,10 @@ body: JSON.stringify({ message: text, subMood: sessionStorage.getItem("chatType"
 .catch(error => {
     typingDiv.remove();
     console.error("Error:", error);
+ let errDiv = document.createElement("div");
+    errDiv.className = "aiMsg";
+    errDiv.innerText = "Net ya server mein dikkat hai, thodi der baad dobara try karein 🙏";
+    chatArea.appendChild(errDiv);   
 });
 }
 
