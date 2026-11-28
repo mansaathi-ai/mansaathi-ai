@@ -7,8 +7,38 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 3000;
 
+// Render proxy ke peeche asli IP
+app.set('trust proxy', 1);
+
+// server ki private files bahar se na khulein
+app.use((req, res, next) => {
+  if (/^\/(server\.js|package(-lock)?\.json|node_modules|\.git)/i.test(req.path)) {
+    return res.status(404).end();
+  }
+  next();
+});
+
 app.use(express.static('.'));
-app.use(express.json());
+app.use(express.json({ limit: '50kb' }));
+
+// ek IP se 1 minute mein max 15 messages
+const hits = new Map();
+function rateLimit(req, res, next) {
+  const now = Date.now();
+  const recent = (hits.get(req.ip) || []).filter(t => now - t < 60000);
+  if (recent.length >= 15) {
+    return res.status(429).json({ reply: "Thoda dheere 🙏 ek minute baad dobara try karein." });
+  }
+  recent.push(now);
+  hits.set(req.ip, recent);
+  next();
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, times] of hits) {
+    if (!times.some(t => now - t < 60000)) hits.delete(ip);
+  }
+}, 5 * 60 * 1000);
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -47,15 +77,15 @@ const moodPrompts = {
   free_chat: "Mere liye ek warm, understanding friend bann. Listen deeply, then respond with care. Judgment-free zone."
 };
 
-app.post('/api/chat', async (req, res) => {
+app.post('/api/chat', rateLimit, async (req, res) => {
     try {
-        const userMessage = req.body.message;
+        const userMessage = String(req.body.message || "").trim().slice(0, 500);
         const subMood = req.body.subMood || "default";
-        const rawHistory = req.body.history || [];
+        const rawHistory = (Array.isArray(req.body.history) ? req.body.history : []).slice(-10);
 
         const conversationHistory = rawHistory.map(item => ({
             role: item.type === "user" ? "user" : "assistant",
-            content: item.text
+            content: String(item.text || "").slice(0, 500)
         }));
 
         const moodContext = moodPrompts[subMood] || moodPrompts["default"];
@@ -107,7 +137,7 @@ Agar user suicide/self-harm mention kare: AASRA Helpline 9820466726 (24/7, free)
             messages: messages,
             max_tokens: 150,
             temperature: 0.7,
-        });
+        }, { timeout: 20000, maxRetries: 1 });
 
         const responseTime = Date.now() - startTime;
         const reply = completion.choices[0].message.content;
