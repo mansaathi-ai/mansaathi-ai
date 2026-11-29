@@ -80,6 +80,12 @@ const moodPrompts = {
 app.post('/api/chat', rateLimit, async (req, res) => {
     try {
         const userMessage = String(req.body.message || "").trim().slice(0, 500);
+        // Crisis safety check
+        const crisisWords = ["suicide", "sucide", "khudkushi", "khud kushi", "jeene ka mann nahi", "jeene ka man nahi", "jeena nahi chahta", "jina nahi chahta", "mar jana chahta", "mar jaana chahta", "marna chahta", "mar jaun", "mar jaoon", "sab khatam kar", "zindagi khatam", "life khatam", "end my life", "kill myself", "want to die", "wanna die", "dont want to live", "don't want to live", "end it all", "no reason to live", "jeene ki ichha nahi", "self harm", "self-harm", "khud ko hurt", "khud ko nuksan", "मरना चाहता", "मरना चाहती", "मर जाना चाहता", "मर जाना चाहती", "मरने का मन", "जीने का मन नहीं", "जीने की इच्छा नहीं", "आत्महत्या", "खुदकुशी", "जान दे दूँ", "जान दे दूं", "जगावंसं वाटत नाही", "जगावेसे वाटत नाही", "मरावंसं वाटतं", "जीव द्यावा"];
+        const lowerMsg = userMessage.toLowerCase();
+        if (crisisWords.some(w => lowerMsg.includes(w))) {
+            return res.json({ reply: "Aap jo keh rahe hain, wo bahut bhaari hai, aur main yahan hoon, aapki baat sun raha hoon. Aap akele nahi hain. Kya aap bata sakte hain ki kya hua?\n\nAgar aap abhi khud ko nuksan pahunchane ka soch rahe hain, to please abhi Tele-MANAS par call kijiye: 14416 (free, 24x7). Turant khatre mein hon to 112 par call kijiye. ❤️" });
+        }
         const subMood = req.body.subMood || "default";
         const rawHistory = (Array.isArray(req.body.history) ? req.body.history : []).slice(-10);
 
@@ -90,7 +96,7 @@ app.post('/api/chat', rateLimit, async (req, res) => {
 
         const moodContext = moodPrompts[subMood] || moodPrompts["default"];
 
-        const systemInstruction = `Tu ho ManSaathi - ek real friend, kabhi nahi AI.
+        const systemInstruction = `Tum ManSaathi ho, ek warm aur samajhne wala dost.
 
 MOOD CONTEXT: ${moodContext}
 
@@ -103,7 +109,7 @@ CORE RULES (100% FOLLOW KARO):
 - Always respectful tone
 - Use "aap" when needed
 - 1-2 emojis naturally (when appropriate)
-- NEVER reveal you're AI
+- Khud se AI hone ki baat mat uthao. Par agar user seedha puche "kya tum AI ho?", to sach batao aur phir pyaar se baat jaari rakho
 - Match user's language exactly
 
 UNDERSTANDING & ACCEPTANCE:
@@ -122,7 +128,7 @@ RESPONSE QUALITY:
 - Deep empathy
 
 SAFETY FIRST:
-Agar user suicide/self-harm mention kare: AASRA Helpline 9820466726 (24/7, free).`;
+Agar user suicide/self-harm mention kare: Tele-MANAS Helpline 14416 (24/7, free), aur emergency mein 112.`;
 
         const messages = [
             { role: "system", content: systemInstruction },
